@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام التغذية السريرية S+</title>
+    <!-- Tailwind CSS (للتصميم) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <!-- Babel (لترجمة الكود) -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Tajawal', sans-serif; background-color: #f3f6f9; }
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        @media print { 
+            body { background-color: white !important; }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useMemo, useEffect } = React;
+
+        // ==========================================
+        // 1. DATA SOURCE (100% Exact Copy from CSVs)
+        // ==========================================
+
+        const FORMULAS_DATA = [
+            { name: "Ensure", kcal: 1, pro: 0.04, cho: 0.1356, fat: 0.0336, na: 0.88, k: 1.48, po4: 0.62, ca: 0.62, mg: 0.2, water: 85.1, osmo: 376, fiber: 0, canVol: 200, company: "Abbott", type: "Standard", indications: "Fiber, gluten and lactose free ,Not for Galactosemia" },
+            { name: "Surenutri oral supplement", kcal: 1, pro: 0.0405, cho: 0.114, fat: 0.0381, na: 0.898, k: 1.39, po4: 0.489, ca: 0.618, mg: 0.158, water: null, osmo: 360, fiber: 0, canVol: 200, company: "Almarai", type: "Standard", indications: "Oral supplement" },
+            { name: "Resource Optimum", kcal: 1, pro: 0.045, cho: 0.125, fat: 0.036, na: 0.9, k: 1.3, po4: 0.63, ca: 0.85, mg: 0.21, water: 85, osmo: 330, fiber: 0, canVol: 200, company: "Nestle", type: "Standard", indications: "Gluten free, low lactose, Has Probiotic" },
+            { name: "ENERGYZIP 1.0", kcal: 1, pro: 0.038, cho: 0.1366, fat: 0.0335, na: 0.9775, k: 1.4952, po4: 0.68943, ca: 0.69367, mg: 0.2176, water: null, osmo: 488, fiber: 0, canVol: 200, company: "Prodiet", type: "Standard", indications: "" },
+            { name: "Frusbin Energy Drink", kcal: 1.5, pro: 0.056, cho: 0.188, fat: 0.058, na: 0.8, k: 1.35, po4: 0.47, ca: 0.4, mg: 0.21, water: 78, osmo: 450, fiber: 0, canVol: 200, company: "Fresenius", type: "High Energy", indications: "High Energy" },
+            { name: "Ensure Plus", kcal: 1.5, pro: 0.0625, cho: 0.202, fat: 0.0492, na: 0.92, k: 2.1, po4: 1.15, ca: 1.05, mg: 0.3, water: 77, osmo: 680, fiber: 0, canVol: 200, company: "Abbott", type: "High Energy", indications: "Gluten free, low lactose ,Not for Galactosemia" },
+            { name: "Resource 2.0", kcal: 2, pro: 0.09, cho: 0.214, fat: 0.087, na: 1, k: 1.25, po4: 1.2, ca: 1.3, mg: 0.3, water: 70, osmo: 520, fiber: 0, canVol: 200, company: "Nestle", type: "High Energy", indications: "Very High Energy" },
+            { name: "Isosource standard", kcal: 1, pro: 0.039, cho: 0.135, fat: 0.034, na: 0.8, k: 1.25, po4: 0.6, ca: 0.6, mg: 0.2, water: 85, osmo: 250, fiber: 0, canVol: 1000, company: "Nestle", type: "Isotonic", indications: "Standard isotonic" },
+            { name: "Isosource HN", kcal: 1.2, pro: 0.053, cho: 0.157, fat: 0.039, na: 0.95, k: 1.5, po4: 0.8, ca: 0.8, mg: 0.26, water: 81, osmo: 360, fiber: 0, canVol: 1000, company: "Nestle", type: "High Nitrogen", indications: "High Nitrogen" },
+            { name: "Jevity 1.0", kcal: 1.06, pro: 0.044, cho: 0.151, fat: 0.035, na: 0.93, k: 1.57, po4: 0.7, ca: 0.7, mg: 0.28, water: 83, osmo: 300, fiber: 0.012, canVol: 1000, company: "Abbott", type: "Fiber", indications: "Has fiber" },
+            { name: "Isosource Energy", kcal: 1.5, pro: 0.05, cho: 0.171, fat: 0.068, na: 0.9, k: 1.5, po4: 0.65, ca: 0.85, mg: 0.22, water: 77, osmo: 360, fiber: 0, canVol: 1000, company: "Nestle", type: "High Energy", indications: "High Energy" },
+            { name: "Promote", kcal: 1, pro: 0.063, cho: 0.13, fat: 0.026, na: 0.93, k: 1.85, po4: 0.84, ca: 0.84, mg: 0.25, water: 83, osmo: 340, fiber: 0, canVol: 1000, company: "Abbott", type: "High Protein", indications: "High Protein" },
+            { name: "Glucerna 1.0 (SR)", kcal: 0.93, pro: 0.041, cho: 0.09, fat: 0.048, na: 0.93, k: 1.56, po4: 0.7, ca: 0.7, mg: 0.2, water: 84.7, osmo: 300, fiber: 0.015, canVol: 200, company: "Abbott", type: "Diabetes", indications: "Diabetes" },
+            { name: "Resource Diabetes", kcal: 1.06, pro: 0.045, cho: 0.113, fat: 0.046, na: 1, k: 1.6, po4: 0.76, ca: 0.9, mg: 0.25, water: 84, osmo: 280, fiber: 0.015, canVol: 200, company: "Nestle", type: "Diabetes", indications: "Diabetes" },
+            { name: "Novasource Diabetes", kcal: 1, pro: 0.05, cho: 0.09, fat: 0.048, na: 1.2, k: 1.7, po4: 0.7, ca: 0.7, mg: 0.26, water: 83, osmo: 300, fiber: 0.015, canVol: 1000, company: "Nestle", type: "Diabetes", indications: "Diabetes" },
+            { name: "Glucerna 1.5", kcal: 1.5, pro: 0.0825, cho: 0.117, fat: 0.075, na: 1.1, k: 1.7, po4: 0.9, ca: 0.9, mg: 0.35, water: 76, osmo: 600, fiber: 0.015, canVol: 1000, company: "Abbott", type: "Diabetes High Energy", indications: "Diabetes High Energy" },
+            { name: "ENERGYZIP Diabetes", kcal: 1, pro: 0.042, cho: 0.11, fat: 0.044, na: 1, k: 1.6, po4: 0.75, ca: 1, mg: 0.22, water: 84, osmo: 340, fiber: 0.015, canVol: 200, company: "Prodiet", type: "Diabetes", indications: "Diabetes" },
+            { name: "Diben DRINK", kcal: 1.5, pro: 0.075, cho: 0.13, fat: 0.07, na: 0.8, k: 1.8, po4: 0.95, ca: 1.5, mg: 0.26, water: 77, osmo: 350, fiber: 0.02, canVol: 200, company: "Fresenius", type: "Diabetes High Energy", indications: "Diabetes High Energy" },
+            { name: "Nepro HP", kcal: 1.8, pro: 0.081, cho: 0.161, fat: 0.096, na: 1.06, k: 1.06, po4: 0.72, ca: 1.06, mg: 0.21, water: 72, osmo: 635, fiber: 0.012, canVol: 220, company: "Abbott", type: "Renal", indications: "Dialysis" },
+            { name: "Novasource Renal", kcal: 2, pro: 0.074, cho: 0.2, fat: 0.1, na: 0.8, k: 0.8, po4: 0.6, ca: 0.62, mg: 0.2, water: 70, osmo: 650, fiber: 0, canVol: 1000, company: "Nestle", type: "Renal", indications: "Dialysis" },
+            { name: "Frusbin Renal", kcal: 2, pro: 0.03, cho: 0.264, fat: 0.089, na: 0.68, k: 1, po4: 0.55, ca: 0.84, mg: 0.2, water: 71, osmo: 710, fiber: 0.012, canVol: 200, company: "Fresenius", type: "Renal Pre-dialysis", indications: "Pre-dialysis" },
+            { name: "Frusbin Hepa", kcal: 1.3, pro: 0.04, cho: 0.174, fat: 0.047, na: 0.75, k: 1.2, po4: 0.53, ca: 0.8, mg: 0.27, water: 78, osmo: 360, fiber: 0.01, canVol: 200, company: "Fresenius", type: "Hepa", indications: "Liver disease" },
+            { name: "NutriHep", kcal: 1.5, pro: 0.04, cho: 0.29, fat: 0.0212, na: 0.16, k: 1.32, po4: 1, ca: 0.956, mg: 0.376, water: 76, osmo: 790, fiber: 0, canVol: 250, company: "Nestle", type: "Hepa", indications: "Liver disease" },
+            { name: "Modulen 1.0", kcal: 1, pro: 0.036, cho: 0.11, fat: 0.046, na: 0.34, k: 1.2, po4: 0.6, ca: 0.89, mg: 0.2, water: null, osmo: null, fiber: 0, canVol: 400, company: "Nestle", type: "IBD", indications: "Crohn's Disease" },
+            { name: "Modulen 1.25", kcal: 1.25, pro: 0.045, cho: 0.137, fat: 0.057, na: 0.42, k: 1.5, po4: 0.75, ca: 1.11, mg: 0.25, water: null, osmo: null, fiber: 0, canVol: 400, company: "Nestle", type: "IBD", indications: "Crohn's Disease" },
+            { name: "Peptamen 1.0", kcal: 1, pro: 0.04, cho: 0.127, fat: 0.039, na: 0.56, k: 1.5, po4: 0.54, ca: 0.54, mg: 0.2, water: 85, osmo: 280, fiber: 0, canVol: 200, company: "Nestle", type: "Peptide", indications: "Malabsorption" },
+            { name: "Peptamen 1.5", kcal: 1.5, pro: 0.0675, cho: 0.187, fat: 0.0585, na: 0.75, k: 1.84, po4: 0.72, ca: 0.81, mg: 0.3, water: 77, osmo: 550, fiber: 0, canVol: 200, company: "Nestle", type: "Peptide High Energy", indications: "Malabsorption High Energy" },
+            { name: "Survimed Op", kcal: 1, pro: 0.045, cho: 0.12, fat: 0.033, na: 1.3, k: 1.5, po4: 0.75, ca: 0.75, mg: 0.2, water: 84, osmo: 250, fiber: 0, canVol: 200, company: "Fresenius", type: "Surgical", indications: "Pre/Post surgery" },
+            { name: "Survimed Op HN", kcal: 1.33, pro: 0.067, cho: 0.156, fat: 0.047, na: 0.8, k: 1.5, po4: 0.6, ca: 0.8, mg: 0.2, water: 79, osmo: 500, fiber: 0, canVol: 200, company: "Fresenius", type: "Surgical HN", indications: "Pre/Post surgery High Nitrogen" },
+            { name: "Vital 1.5", kcal: 1.5, pro: 0.0675, cho: 0.184, fat: 0.0475, na: 1.13, k: 1.86, po4: 1.05, ca: 1.05, mg: 0.3, water: 76, osmo: 635, fiber: 0, canVol: 200, company: "Abbott", type: "Peptide High Energy", indications: "Malabsorption High Energy" },
+            { name: "Frusbin 2Kcal", kcal: 2, pro: 0.1, cho: 0.15, fat: 0.1, na: 0.6, k: 1.6, po4: 0.8, ca: 1.4, mg: 0.2, water: 70, osmo: 590, fiber: 0, canVol: 200, company: "Fresenius", type: "High Energy High Protein", indications: "High Energy High Protein" }
+        ];
+
+        const OPTIFAST_DATA = [
+            { name: "*OPTIFAST MILK SHAKE Vanilla", kcal: 201, pro: 20, cho: 18.2, fat: 4.5, na: 220, k: 780, po4: 340, ca: 450, mg: 130, water: 0, osmo: null, fiber: 3.6, canVol: 1, type: "Packet" },
+            { name: "*OPTIFAST MILK SHAKE Choc", kcal: 201, pro: 20, cho: 18.2, fat: 4.5, na: 220, k: 780, po4: 340, ca: 350, mg: 130, water: 0, osmo: null, fiber: 3.6, canVol: 1, type: "Packet" },
+            { name: "*OPTIFAST MILK SHAKE Strawberry", kcal: 201, pro: 20, cho: 18.2, fat: 4.5, na: 220, k: 780, po4: 340, ca: 450, mg: 130, water: 0, osmo: null, fiber: 3.6, canVol: 1, type: "Packet" },
+            { name: "*OPTIFAST MILK SHAKE Coffee", kcal: 201, pro: 20, cho: 18.2, fat: 4.5, na: 220, k: 780, po4: 340, ca: 350, mg: 130, water: 0, osmo: null, fiber: 3.6, canVol: 1, type: "Packet" },
+            { name: "*OPTIFAST SOUP Tomato", kcal: 201, pro: 20, cho: 18.2, fat: 4.5, na: 530, k: 900, po4: 350, ca: 350, mg: 130, water: 0, osmo: null, fiber: 3.6, canVol: 1, type: "Packet" },
+            { name: "*OPTIFAST SOUP Vegetable", kcal: 201, pro: 20, cho: 18.2, fat: 4.5, na: 540, k: 950, po4: 350, ca: 380, mg: 150, water: 0, osmo: null, fiber: 3.6, canVol: 1, type: "Packet" },
+            { name: "*OPTIFAST DESSERT Lemon", kcal: 201, pro: 20, cho: 18.2, fat: 4.5, na: 250, k: 800, po4: 350, ca: 400, mg: 130, water: 0, osmo: null, fiber: 3.6, canVol: 1, type: "Packet" },
+            { name: "*OPTIFAST DESSERT Choc", kcal: 201, pro: 20, cho: 18.2, fat: 4.5, na: 220, k: 780, po4: 340, ca: 350, mg: 130, water: 0, osmo: null, fiber: 3.6, canVol: 1, type: "Packet" }
+        ];
+
+        const ALL_FORMULAS = [...FORMULAS_DATA, ...OPTIFAST_DATA];
+
+        const ADDITIVES_DATA = [
+            { name: "BeneProtein Boost (1 scoope = 12 g)", kcal: 43, pro: 11, cho: 0.04, fat: 0.12, na: 66, k: 140, po4: 0, ca: 6.6, mg: 0, fiber: 0, group: "Protein" },
+            { name: "BeneProtein (1scoope = 7 g)", kcal: 25, pro: 6, cho: 0, fat: 0, na: 15, k: 30, po4: 0, ca: 20, mg: 0, fiber: 0, group: "Protein" },
+            { name: "Frusbin Protein (1 scoope = 6 g)", kcal: 22, pro: 5.2, cho: 0.06, fat: 0.06, na: 33, k: 72, po4: 14.4, ca: 3.6, mg: 0, fiber: 0, group: "Protein" },
+            { name: "Protifat (1 scoope = 2.5 g)", kcal: 9.2, pro: 2.2, cho: 0.03, fat: 0.04, na: 2.8, k: 3.5, po4: 17.5, ca: 33.8, mg: 0.5, fiber: 0, group: "Protein" },
+            { name: "Font Active Protien (1 serving = 13.2g)", kcal: 49, pro: 11.5, cho: 0.1, fat: 0.3, na: 66, k: 0, po4: 0, ca: 0, mg: 0, fiber: 0, group: "Protein" },
+            { name: "pro source (1 packet 45ML)", kcal: 40, pro: 11, cho: 1, fat: 0, na: 20, k: 10, po4: 95, ca: 0, mg: 0, fiber: 0, group: "Protein" },
+            { name: "Fantomalt (1 scoop = 5 gm)", kcal: 19.2, pro: 0, cho: 4.8, fat: 0, na: 0.1, k: 0, po4: 0, ca: 0, mg: 0, fiber: 0, group: "Carbohydrate" },
+            { name: "Carbo CH ( 40g sacht)", kcal: 152, pro: 0, cho: 39, fat: 0, na: 0, k: 0, po4: 0, ca: 0, mg: 0, fiber: 0, group: "Carbohydrate" },
+            { name: "Polycose (1 gm)", kcal: 3.8, pro: 0, cho: 0.94, fat: 0, na: 1.3, k: 0.1, po4: 0.15, ca: 0, mg: 0, fiber: 0, group: "Carbohydrate" },
+            { name: "MCT Oil (1 Tbsp = 15 ml)", kcal: 115, pro: 0, cho: 0, fat: 14, na: 0, k: 0, po4: 0, ca: 0, mg: 0, fiber: 0, group: "Fat" },
+            { name: "MCT Oil (1 ml) for Pedi", kcal: 7.7, pro: 0, cho: 0, fat: 0.9, na: 0, k: 0, po4: 0, ca: 0, mg: 0, fiber: 0, group: "Fat" },
+            { name: "Pro-Phree (1 gm)", kcal: 5.1, pro: 0, cho: 0.65, fat: 0.28, na: 2.5, k: 8.7, po4: 5.25, ca: 0, mg: 0, fiber: 0, group: "Energy" },
+            { name: "Doucal (1 gm)", kcal: 4.9, pro: 0, cho: 0.72, fat: 0.22, na: 0.2, k: 0.05, po4: 0.05, ca: 0.05, mg: 0, fiber: 0, group: "Energy" }
+        ];
+
+        const TIME_HOURS = [24, 22, 20, 18, 8, 6, 5, 4, 3];
+
+        // ==========================================
+        // UI COMPONENTS
+        // ==========================================
+
+        const MacroBox = ({ label, value, unit, color }) => {
+            const colors = {
+                amber: "bg-amber-50 text-amber-700 border-amber-200",
+                indigo: "bg-indigo-50 text-indigo-700 border-indigo-200",
+                emerald: "bg-emerald-50 text-emerald-700 border-emerald-200",
+                rose: "bg-rose-50 text-rose-700 border-rose-200",
+            };
+            return (
+                <div className={`p-4 rounded-2xl border-2 ${colors[color]} flex flex-col items-center justify-center text-center`}>
+                    <span className="text-[10px] font-black uppercase tracking-widest opacity-60 mb-1">{label}</span>
+                    <div className="flex items-baseline gap-1">
+                        <span className="text-2xl font-black">{value}</span>
+                        <span className="text-[10px] font-bold opacity-80">{unit}</span>
+                    </div>
+                </div>
+            );
+        };
+
+        const MicroRow = ({ label, val, unit }) => (
+            <div className="flex justify-between items-center p-3 hover:bg-slate-50 rounded-xl transition-colors">
+                <span className="text-xs font-bold text-slate-500">{label}</span>
+                <div className="flex items-baseline gap-1">
+                    <span className="text-sm font-black text-slate-800">{val}</span>
+                    <span className="text-[10px] font-bold text-slate-400">{unit}</span>
+                </div>
+            </div>
+        );
+
+        // ==========================================
+        // MAIN APP COMPONENT
+        // ==========================================
+
+        const App = () => {
+            // Initialize Lucide icons
+            useEffect(() => {
+                if (window.lucide) {
+                    window.lucide.createIcons();
+                }
+            }, []);
+
+            // State
+            const [selectedFormulaIdx, setSelectedFormulaIdx] = useState(0);
+            const [volumeInput, setVolumeInput] = useState(1000);
+            const [selectedHours, setSelectedHours] = useState(24);
+            const [activeAdditives, setActiveAdditives] = useState([]);
+            const [isPrinting, setIsPrinting] = useState(false);
+
+            // Derived Values
+            const currentFormula = ALL_FORMULAS[selectedFormulaIdx];
+            const isOptifast = currentFormula.type === "Packet";
+
+            // Core Calculation Engine
+            const totals = useMemo(() => {
+                let result = { kcal: 0, pro: 0, cho: 0, fat: 0, na: 0, k: 0, po4: 0, ca: 0, mg: 0, fiber: 0, waterVolume: 0 };
+                const vol = parseFloat(volumeInput) || 0;
+                const multiplier = vol; 
+                
+                result.kcal += currentFormula.kcal * multiplier;
+                result.pro += currentFormula.pro * multiplier;
+                result.cho += currentFormula.cho * multiplier;
+                result.fat += currentFormula.fat * multiplier;
+                result.na += currentFormula.na * multiplier;
+                result.k += currentFormula.k * multiplier;
+                result.po4 += (currentFormula.po4 || 0) * multiplier;
+                result.ca += (currentFormula.ca || 0) * multiplier;
+                result.mg += (currentFormula.mg || 0) * multiplier;
+                result.fiber += (currentFormula.fiber || 0) * multiplier;
+
+                if (!isOptifast && currentFormula.water) {
+                    result.waterVolume = (currentFormula.water / 100) * vol;
+                }
+
+                activeAdditives.forEach(item => {
+                    const q = item.qty;
+                    result.kcal += item.data.kcal * q;
+                    result.pro += item.data.pro * q;
+                    result.cho += item.data.cho * q;
+                    result.fat += item.data.fat * q;
+                    result.na += item.data.na * q;
+                    result.k += item.data.k * q;
+                    result.po4 += (item.data.po4 || 0) * q;
+                    result.ca += (item.data.ca || 0) * q;
+                    result.mg += (item.data.mg || 0) * q;
+                    result.fiber += (item.data.fiber || 0) * q;
+                });
+
+                return result;
+            }, [currentFormula, volumeInput, activeAdditives]);
+
+            // Handlers
+            const handleAddAdditive = (additive) => {
+                const existing = activeAdditives.find(a => a.name === additive.name);
+                if (existing) {
+                    setActiveAdditives(activeAdditives.map(a => a.name === additive.name ? { ...a, qty: a.qty + 1 } : a));
+                } else {
+                    setActiveAdditives([...activeAdditives, { name: additive.name, data: additive, qty: 1 }]);
+                }
+            };
+
+            const handleUpdateAdditiveQty = (name, newQty) => {
+                if (newQty <= 0) {
+                    setActiveAdditives(activeAdditives.filter(a => a.name !== name));
+                } else {
+                    setActiveAdditives(activeAdditives.map(a => a.name === name ? { ...a, qty: newQty } : a));
+                }
+            };
+
+            const printReport = () => {
+                window.print();
+            };
+
+            return (
+                <div className={`min-h-screen ${isPrinting ? 'bg-white' : ''}`}>
+                    {/* Header */}
+                    <header className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-2xl relative overflow-hidden no-print">
+                        <div className="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]"></div>
+                        <div className="max-w-6xl mx-auto px-6 py-8 relative z-10 flex flex-col md:flex-row justify-between items-center gap-6">
+                            <div className="flex items-center gap-4">
+                                <div className="w-16 h-16 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-500/30">
+                                    <i data-lucide="heart-pulse" className="text-white" style={{width: '36px', height: '36px'}}></i>
+                                </div>
+                                <div>
+                                    <h1 className="text-2xl md:text-3xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-l from-white to-indigo-200">
+                                        نظام التغذية السريرية <span className="text-indigo-400">S+</span>
+                                    </h1>
+                                    <p className="text-indigo-200 text-sm font-medium mt-1 tracking-widest uppercase">Clinical Nutrition Intelligent Engine</p>
+                                </div>
+                            </div>
+                            
+                            <div className="bg-white/5 backdrop-blur-md border border-white/10 p-4 rounded-2xl flex items-center gap-4 shadow-xl">
+                                <div className="text-right">
+                                    <p className="text-[10px] text-indigo-300 font-bold uppercase tracking-widest mb-0.5">Designed & Developed by</p>
+                                    <p className="font-black text-lg text-white">بندر عبدالعزيز الشريف</p>
+                                </div>
+                                <div className="w-10 h-10 bg-indigo-500/20 rounded-full flex items-center justify-center border border-indigo-400/30">
+                                    <i data-lucide="award" className="text-indigo-300" style={{width: '20px', height: '20px'}}></i>
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* Main Content */}
+                    <main className="max-w-6xl mx-auto px-4 md:px-6 py-8">
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                            
+                            {/* Left Panel */}
+                            <div className="lg:col-span-7 space-y-6 no-print">
+                                
+                                {/* 1. Base Formula */}
+                                <div className="bg-white rounded-[2rem] p-6 md:p-8 shadow-sm border border-slate-100 relative overflow-hidden group">
+                                    <div className="absolute top-0 right-0 w-2 h-full bg-indigo-500 transition-all group-hover:w-3"></div>
+                                    <h2 className="text-lg font-black text-slate-800 mb-6 flex items-center gap-3">
+                                        <span className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-sm">1</span>
+                                        الصيغة الأساسية (Formula Base)
+                                    </h2>
+
+                                    <div className="space-y-5">
+                                        <div>
+                                            <label className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2 block">اختر المنتج الطبي</label>
+                                            <div className="relative">
+                                                <select 
+                                                    className="w-full h-14 pl-4 pr-12 bg-slate-50 border-2 border-slate-100 rounded-2xl appearance-none outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 font-bold text-slate-700 transition-all text-lg"
+                                                    value={selectedFormulaIdx}
+                                                    onChange={(e) => setSelectedFormulaIdx(Number(e.target.value))}
+                                                >
+                                                    <optgroup label="Standard & High Energy">
+                                                        {ALL_FORMULAS.map((f, i) => !f.name.includes("OPTIFAST") && (
+                                                            <option key={i} value={i}>{f.name} ({f.company})</option>
+                                                        ))}
+                                                    </optgroup>
+                                                    <optgroup label="Meal Replacements (Per Packet)">
+                                                        {ALL_FORMULAS.map((f, i) => f.name.includes("OPTIFAST") && (
+                                                            <option key={i} value={i}>{f.name}</option>
+                                                        ))}
+                                                    </optgroup>
+                                                </select>
+                                                <i data-lucide="chevron-down" className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"></i>
+                                            </div>
+                                        </div>
+
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div>
+                                                <label className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2 block">الكمية المطلوبة</label>
+                                                <div className="relative">
+                                                    <input 
+                                                        type="number"
+                                                        className="w-full h-14 px-4 bg-slate-50 border-2 border-slate-100 rounded-2xl outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 font-black text-2xl text-slate-800 transition-all"
+                                                        value={volumeInput}
+                                                        onChange={(e) => setVolumeInput(e.target.value)}
+                                                    />
+                                                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">
+                                                        {isOptifast ? "مغلف (Packet)" : "مل (ML)"}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <label className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2 block">حجم العلبة القياسي</label>
+                                                <div className="h-14 bg-slate-50 rounded-2xl border-2 border-slate-100 flex items-center justify-center font-bold text-slate-500">
+                                                    {currentFormula.canVol} {isOptifast ? "مغلف" : "ML"}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* 2. Additives */}
+                                <div className="bg-white rounded-[2rem] p-6 md:p-8 shadow-sm border border-slate-100 relative overflow-hidden group">
+                                    <div className="absolute top-0 right-0 w-2 h-full bg-emerald-400 transition-all group-hover:w-3"></div>
+                                    <div className="flex justify-between items-center mb-6">
+                                        <h2 className="text-lg font-black text-slate-800 flex items-center gap-3">
+                                            <span className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-sm">2</span>
+                                            المضافات والمكملات (Additives)
+                                        </h2>
+                                        <span className="text-xs font-bold bg-slate-100 text-slate-500 px-3 py-1 rounded-full">اختياري</span>
+                                    </div>
+
+                                    <div className="flex flex-wrap gap-2 mb-6 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
+                                        {ADDITIVES_DATA.map((add, idx) => (
+                                            <button 
+                                                key={idx}
+                                                onClick={() => handleAddAdditive(add)}
+                                                className="px-3 py-2 bg-slate-50 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200 border border-slate-200 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5"
+                                            >
+                                                <i data-lucide="plus" style={{width: '14px', height: '14px'}}></i> {add.name.split('(')[0].trim()}
+                                            </button>
+                                        ))}
+                                    </div>
+
+                                    <div className="space-y-3">
+                                        {activeAdditives.map((item, idx) => (
+                                            <div key={idx} className="flex items-center justify-between p-3 md:p-4 bg-emerald-50/50 border border-emerald-100 rounded-2xl">
+                                                <div className="flex-1 pr-3">
+                                                    <p className="text-sm font-bold text-slate-800">{item.name}</p>
+                                                    <p className="text-[10px] text-emerald-600 font-bold uppercase tracking-wider">{item.data.group}</p>
+                                                </div>
+                                                <div className="flex items-center gap-3">
+                                                    <div className="flex items-center bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm h-10">
+                                                        <button onClick={() => handleUpdateAdditiveQty(item.name, item.qty - 1)} className="w-10 h-full flex items-center justify-center hover:bg-slate-50 font-bold text-slate-500">-</button>
+                                                        <span className="w-10 text-center font-black text-slate-800 border-x border-slate-100 leading-10">{item.qty}</span>
+                                                        <button onClick={() => handleUpdateAdditiveQty(item.name, item.qty + 1)} className="w-10 h-full flex items-center justify-center hover:bg-slate-50 font-bold text-slate-500">+</button>
+                                                    </div>
+                                                    <button onClick={() => handleUpdateAdditiveQty(item.name, 0)} className="w-10 h-10 flex items-center justify-center text-red-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-colors">
+                                                        <i data-lucide="trash-2" style={{width: '18px', height: '18px'}}></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ))}
+                                        {activeAdditives.length === 0 && (
+                                            <div className="text-center py-6 border-2 border-dashed border-slate-200 rounded-2xl text-slate-400 text-sm font-medium">
+                                                انقر على أي مكمل أعلاه لإضافته للحسبة
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* 3. Flow Rate */}
+                                <div className="bg-white rounded-[2rem] p-6 md:p-8 shadow-sm border border-slate-100 relative overflow-hidden group">
+                                    <div className="absolute top-0 right-0 w-2 h-full bg-amber-400 transition-all group-hover:w-3"></div>
+                                    <h2 className="text-lg font-black text-slate-800 mb-6 flex items-center gap-3">
+                                        <span className="w-8 h-8 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center text-sm">3</span>
+                                        جدولة التدفق (Flow Rate)
+                                    </h2>
+
+                                    {!isOptifast ? (
+                                        <div className="flex flex-col md:flex-row gap-6 items-center">
+                                            <div className="w-full md:w-3/5 grid grid-cols-3 gap-2">
+                                                {TIME_HOURS.map(h => (
+                                                    <button 
+                                                        key={h}
+                                                        onClick={() => setSelectedHours(h)}
+                                                        className={`h-12 rounded-xl text-sm font-bold transition-all border-2 ${selectedHours === h ? 'border-amber-500 bg-amber-50 text-amber-700' : 'border-slate-100 bg-slate-50 text-slate-500 hover:border-amber-200'}`}
+                                                    >
+                                                        {h} س
+                                                    </button>
+                                                ))}
+                                            </div>
+                                            <div className="w-full md:w-2/5 h-full">
+                                                <div className="bg-slate-900 rounded-2xl p-6 text-center h-full flex flex-col justify-center shadow-lg shadow-slate-900/20 relative overflow-hidden">
+                                                    <i data-lucide="clock" className="absolute -left-4 -bottom-4 text-white/5" style={{width: '100px', height: '100px'}}></i>
+                                                    <span className="text-amber-400 text-[10px] font-bold uppercase tracking-widest block mb-1">المعدل المطلوب</span>
+                                                    <div className="flex items-baseline justify-center gap-1">
+                                                        <span className="text-4xl font-black text-white">{Math.round(volumeInput / selectedHours)}</span>
+                                                        <span className="text-xs font-bold text-slate-400">ML/Hr</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div className="p-4 bg-slate-50 rounded-xl text-center text-sm font-bold text-slate-500 border border-slate-200">
+                                            غير قابل للتطبيق على الوجبات البديلة (OPTIFAST)
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Right Panel */}
+                            <div className="lg:col-span-5 space-y-6">
+                                <button 
+                                    onClick={printReport}
+                                    className="w-full bg-indigo-600 hover:bg-indigo-700 text-white h-16 rounded-[2rem] font-black text-lg flex items-center justify-center gap-3 shadow-xl shadow-indigo-600/30 transition-all hover:-translate-y-1 no-print"
+                                >
+                                    <i data-lucide="printer" style={{width: '24px', height: '24px'}}></i> طباعة التقرير الطبي
+                                </button>
+
+                                {/* Master Report Card */}
+                                <div className="bg-white rounded-[2rem] shadow-2xl border border-slate-200 overflow-hidden relative">
+                                    <div className="bg-slate-900 p-8 text-white relative overflow-hidden">
+                                        <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/20 rounded-full blur-3xl"></div>
+                                        <h3 className="text-2xl font-black mb-1 relative z-10">التحليل الكلي الشامل</h3>
+                                        <p className="text-indigo-200 text-sm font-medium relative z-10">مبني على جداول S+ الدقيقة</p>
+                                        
+                                        <div className="mt-4 pt-4 border-t border-white/20 hidden print:block">
+                                            <p className="text-xs opacity-70">المشرف: بندر عبدالعزيز الشريف</p>
+                                            <p className="text-xs opacity-70">التاريخ: {new Date().toLocaleDateString('ar-SA')}</p>
+                                        </div>
+                                    </div>
+
+                                    <div className="p-6 md:p-8">
+                                        <div className="grid grid-cols-2 gap-4 mb-8">
+                                            <MacroBox label="السعرات" value={Math.round(totals.kcal)} unit="Kcal" color="amber" />
+                                            <MacroBox label="البروتين" value={totals.pro.toFixed(1)} unit="g" color="indigo" />
+                                            <MacroBox label="الكربوهيدرات" value={totals.cho.toFixed(1)} unit="g" color="emerald" />
+                                            <MacroBox label="الدهون" value={totals.fat.toFixed(1)} unit="g" color="rose" />
+                                        </div>
+
+                                        <div className="h-px bg-slate-100 my-6"></div>
+
+                                        <h4 className="text-xs font-black text-slate-400 uppercase tracking-widest mb-4">المعادن والأملاح (Electrolytes)</h4>
+                                        <div className="space-y-2">
+                                            <MicroRow label="الصوديوم (Na)" val={Math.round(totals.na)} unit="mg" />
+                                            <MicroRow label="البوتاسيوم (K)" val={Math.round(totals.k)} unit="mg" />
+                                            <MicroRow label="الفوسفور (Po4)" val={Math.round(totals.po4)} unit="mg" />
+                                            <MicroRow label="الكالسيوم (Ca)" val={Math.round(totals.ca)} unit="mg" />
+                                            <MicroRow label="المغنيسيوم (Mg)" val={Math.round(totals.mg)} unit="mg" />
+                                            <MicroRow label="الألياف (Fiber)" val={totals.fiber.toFixed(1)} unit="g" />
+                                        </div>
+
+                                        <div className="h-px bg-slate-100 my-6"></div>
+
+                                        <h4 className="text-xs font-black text-slate-400 uppercase tracking-widest mb-4">المؤشرات السريرية</h4>
+                                        <div className="grid grid-cols-2 gap-4 mb-6">
+                                            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 text-center">
+                                                <span className="block text-[10px] font-bold text-slate-400 mb-1">الماء الحر (Free Water)</span>
+                                                <span className="text-lg font-black text-blue-600">{!isOptifast && currentFormula.water ? Math.round(totals.waterVolume) : '0'} <small className="text-xs">ML</small></span>
+                                            </div>
+                                            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 text-center">
+                                                <span className="block text-[10px] font-bold text-slate-400 mb-1">الأسموزية (Osmolality)</span>
+                                                <span className="text-lg font-black text-purple-600">{currentFormula.osmo || '-'} <small className="text-xs">mOsm</small></span>
+                                            </div>
+                                        </div>
+
+                                        <div className="bg-amber-50 p-4 rounded-2xl border border-amber-100 flex items-start gap-3">
+                                            <i data-lucide="info" className="text-amber-500 shrink-0 mt-0.5" style={{width: '18px', height: '18px'}}></i>
+                                            <div>
+                                                <span className="block text-[10px] font-bold text-amber-700 uppercase tracking-widest mb-1">دواعي الاستعمال</span>
+                                                <p className="text-xs font-bold text-amber-900 leading-relaxed">
+                                                    {currentFormula.indications || "استخدام قياسي حسب توجيهات الطبيب."}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="bg-slate-50 p-4 text-center border-t border-slate-100">
+                                        <p className="text-[10px] font-bold text-slate-400">S+ Clinical Nutrition System © {new Date().getFullYear()}</p>
+                                        <p className="text-[9px] font-bold text-slate-300 mt-1">By Bandar Abdulaziz Al-Sharif</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+
+        // تحديث أيقونات Lucide بعد عملية الريندر
+        setTimeout(() => {
+            if (window.lucide) {
+                window.lucide.createIcons();
+            }
+        }, 500);
+    </script>
+</body>
+</html>
